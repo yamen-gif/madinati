@@ -48,7 +48,7 @@ json.dump({
     "short_name": "مدينتي",
     "lang": "ar", "dir": "rtl",
     "start_url": "./", "scope": "./",
-    "display": "standalone", "orientation": "any",
+    "display": "standalone", "orientation": "landscape",
     "background_color": "#8fd3f4", "theme_color": "#2fa35e",
     "icons": [
         {"src": "icon-192.png", "sizes": "192x192", "type": "image/png"},

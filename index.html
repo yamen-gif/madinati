@@ -163,6 +163,27 @@ body.stairs #dock,body.stairs #task,body.stairs #infoBar{display:none!important}
 .cal div{aspect-ratio:1;border-radius:12px;background:#eef3ea;display:grid;place-items:center;font-size:13px;font-weight:700;color:#6b7f70}
 .cal div.on{background:var(--coral);color:#fff}
 .cal div.today{outline:3px solid var(--gold)}
+/* landscape phones */
+#rot{position:fixed;inset:0;z-index:80;background:linear-gradient(#8fd3f4,#c9f0d0);display:grid;place-items:center;text-align:center;padding:24px}
+#rot[hidden]{display:none}
+#rot svg{width:110px;height:110px;animation:rot 2.2s ease-in-out infinite}
+@keyframes rot{0%,25%{transform:rotate(0)}60%,100%{transform:rotate(-90deg)}}
+#rot h2{font-size:30px;color:var(--gd);margin:14px 0 6px}#rot p{margin:0 0 16px;color:#2b5a3d;font-weight:600}
+@media (orientation:landscape) and (max-height:520px){
+ #sheet .card{width:min(940px,100%);max-height:calc(100% - 6px);padding:10px 16px calc(env(safe-area-inset-bottom) + 10px);border-radius:22px 22px 0 0}
+ #sheet h2{font-size:24px}#sheet h3{margin:10px 0 4px;font-size:18px}
+ .qt{font-size:25px;line-height:1.95}.basm{font-size:22px;margin:0 0 4px}
+ .ayahs{max-height:max(120px,calc(100dvh - 255px));overflow:auto;margin:6px 0;padding:4px 10px}
+ .steps{margin:6px 0 2px}.steps span{padding:4px;font-size:13px}
+ .player{padding:6px 10px;margin:4px 0}.ring{width:46px;height:46px}.status{font-size:16px}
+ .btn{min-height:44px;padding:8px 16px}
+ #task{top:calc(env(safe-area-inset-top) + 12px);max-width:40vw}
+ .lvl{width:46px;height:46px;border-radius:15px}.lvl b{font-size:20px}
+ #dock button{min-height:56px;min-width:60px}#dock button.main{min-width:76px}
+ .bar2{bottom:calc(env(safe-area-inset-bottom) + 76px)}
+ #cele .box{padding:14px 18px;max-height:96vh;overflow:auto}#cele h2{font-size:30px}#cele .big{font-size:42px}
+ #boot h1{font-size:44px}
+}
 @media (max-width:420px){.qt{font-size:26px}#dock button{min-width:58px;font-size:14px}#dock button.main{min-width:74px}.who{max-width:54vw}.bar{width:110px}#boot h1{font-size:44px}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
@@ -204,6 +225,8 @@ body.stairs #dock,body.stairs #task,body.stairs #infoBar{display:none!important}
 <div id="cele" hidden><div class="box" id="celeBox"></div></div>
 <canvas id="fx"></canvas>
 <div id="toast"></div>
+<div id="rot" hidden><div><svg viewBox="0 0 64 64"><rect x="20" y="6" width="24" height="52" rx="5" fill="#1d7a46"/><rect x="24" y="12" width="16" height="36" rx="2" fill="#c9f0d0"/><circle cx="32" cy="53" r="2" fill="#c9f0d0"/></svg><h2>لفّ التلفون بالعرض</h2><p>مدينتي أحلى وأكبر بالعرض 🙂</p><button class="btn alt sm" id="rotSkip">كمّل بالطول</button></div></div>
+
 
 <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/controls/OrbitControls.js"></script>
@@ -1457,8 +1480,19 @@ $('#dock').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(inside
  if(a==='hifz')openHifzMenu();else if(a==='review')openReview();else if(a==='build')openBuild();else if(a==='hadith')openHadithList();else if(a==='parent')openParent()};
 $('#task').onclick=()=>readyJuz()?openParent():(dueList().length&&($('#task').classList.contains('warn')||S.streak.last!==today())?openReview():openHifzMenu());
 
+/* ================= LANDSCAPE ================= */
+// the app opens sideways: lock where the phone allows it, otherwise ask the child to turn the phone
+const isPhone=()=>matchMedia('(pointer:coarse)').matches&&Math.min(screen.width,screen.height)<600;
+const standalone=()=>matchMedia('(display-mode: standalone)').matches||matchMedia('(display-mode: fullscreen)').matches||navigator.standalone;
+function lockLandscape(){try{const o=screen.orientation;if(o&&o.lock)return o.lock('landscape').catch(()=>{})}catch(e){}return Promise.resolve()}
+function checkRot(){const el=$('#rot');if(!el)return;el.hidden=!(STREAM&&isPhone()&&innerHeight>innerWidth&&!sessionStorage.getItem('rotSkip'))}
+function initLandscape(){if(!STREAM||!isPhone())return;lockLandscape();checkRot();addEventListener('resize',checkRot);if(screen.orientation)screen.orientation.addEventListener('change',checkRot);
+ $('#rotSkip').onclick=()=>{sessionStorage.setItem('rotSkip','1');checkRot()};
+ // in the browser (not installed) Android only locks in full screen: do it on the first tap
+ if(!standalone()&&document.documentElement.requestFullscreen)addEventListener('pointerdown',function f(e){if(e.target.closest('input,#rotSkip'))return;removeEventListener('pointerdown',f,true);document.documentElement.requestFullscreen({navigationUI:'hide'}).then(lockLandscape).catch(()=>{})},true)}
+
 /* ================= BOOT ================= */
-function boot(){checkStreak();refresh();
+function boot(){checkStreak();refresh();try{initLandscape()}catch(e){}
  if(!window.THREE||!THREE.OrbitControls){$('#bootMsg').textContent='ما قدرنا نحمّل الرسوم ثلاثية الأبعاد — جرّب تحدّث الصفحة.';return}
  try{init3D()}catch(e){console.error(e);$('#bootMsg').textContent='جهازك ما دعم الرسوم ثلاثية الأبعاد، بس بتقدر تحفظ عادي.';setTimeout(()=>$('#boot').classList.add('off'),1800);return}
  setTimeout(()=>$('#boot').classList.add('off'),350);

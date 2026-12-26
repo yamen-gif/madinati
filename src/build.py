@@ -16,6 +16,9 @@ base = tpl.replace('/*@@QURAN@@*/', js)
 open('index.html', 'w', encoding='utf-8').write(base.replace('<!--@@HEAD@@-->', ''))
 
 os.makedirs('site', exist_ok=True)
+import shutil
+if os.path.isdir('models'):
+    shutil.copytree('models', 'site/models', dirs_exist_ok=True)
 head = ('<link rel="manifest" href="manifest.webmanifest">'
         '<meta name="theme-color" content="#2fa35e">'
         '<meta name="apple-mobile-web-app-capable" content="yes">'

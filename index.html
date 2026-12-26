@@ -208,6 +208,7 @@ body.stairs #dock,body.stairs #task,body.stairs #infoBar{display:none!important}
 <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/controls/OrbitControls.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/objects/Sky.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/loaders/GLTFLoader.js"></script>
 <script>
 {
 /* ================= DATA ================= */
@@ -1022,7 +1023,7 @@ function world(){
  buildDistricts(road);buildTowerLandmark();buildWalkers();
  // cars on outer loop
  const CC=[0xe4573d,0x3d7dd8,0xf6b631];
- for(let k=0;k<3;k++){const car=new T.Group();box(1.3,.45,.7,CC[k],0,.15,0,car);box(.7,.35,.62,0xdff1ff,-.05,.6,0,car);for(const [x,z] of [[-.4,-.36],[.4,-.36],[-.4,.36],[.4,.36]]){const w=cyl(.16,.16,.1,0x222222,x,.08,z,car,10);w.rotation.x=Math.PI/2;w.position.y=.16}scene.add(car);const off=k*1.33;
+ for(let k=0;k<3;k++){const car=new T.Group();box(1.3,.45,.7,CC[k],0,.15,0,car);box(.7,.35,.62,0xdff1ff,-.05,.6,0,car);for(const [x,z] of [[-.4,-.36],[.4,-.36],[-.4,.36],[.4,.36]]){const w=cyl(.16,.16,.1,0x222222,x,.08,z,car,10);w.rotation.x=Math.PI/2;w.position.y=.16}scene.add(car);BOXCARS.push(car);const off=k*1.33;
   addA(t=>{const u=((t*.05+off/4)%1)*4;let x,z,ry;const L=24,ln=.45;if(u<1){x=-L+u*2*L;z=L+ln;ry=0}else if(u<2){x=L+ln;z=L-(u-1)*2*L;ry=Math.PI/2}else if(u<3){x=L-(u-2)*2*L;z=-L-ln;ry=Math.PI}else{x=-L-ln;z=-L+(u-3)*2*L;ry=-Math.PI/2}car.position.set(x,0,z);car.rotation.y=-ry})}
  // stars
  const sg=new T.BufferGeometry();const pos=[];for(let k=0;k<500;k++){const a=rnd()*Math.PI*2,e=rnd()*1.2+.15,r=180;pos.push(Math.cos(a)*Math.cos(e)*r,Math.sin(e)*r,Math.sin(a)*Math.cos(e)*r)}sg.setAttribute('position',new T.Float32BufferAttribute(pos,3));stars=new T.Points(sg,new T.PointsMaterial({color:0xffffff,size:1.4,sizeAttenuation:false}));stars.visible=false;scene.add(stars);
@@ -1141,6 +1142,41 @@ function buildTowerLandmark(){if(towerG)scene.remove(towerG);towerAnims.length=0
 
 /* ---- people walking along the streets ---- */
 const WK=[];let WKM=null;
+/* ---- real 3D models (CC0: Kenney, Quaternius via mint.gg) — app build only, the city keeps its own shapes if they can't load ---- */
+const BOXCARS=[],modelAnims=[],GLB={};
+const MODEL_LIST=['spoiler-sport-sedan','luxury-suv','flatbed-delivery-van','refuse-collection-truck','low-poly-tall-palm-tree','low-poly-curved-palm-tree','low-poly-woolly-sheep','low-poly-white-horse','street-traffic-light'];
+function loadModels(){if(!STREAM||!T.GLTFLoader)return;const L=new T.GLTFLoader();
+ Promise.allSettled(MODEL_LIST.map(n=>L.loadAsync('models/'+n+'.glb').then(g=>{GLB[n]=g.scene}))).then(()=>{try{placeModels()}catch(e){console.warn(e)}})}
+// a copy scaled to a real size (height h or length len), centred and standing on the ground
+function fitModel(src,o){const m=src.clone(true);m.traverse(x=>{if(x.isMesh){x.material=x.material.clone();x.castShadow=true;x.receiveShadow=true;const c=o.recolor&&o.recolor[x.material.name];if(c!=null)x.material.color.setHex(c)}});
+ const b=new T.Box3().setFromObject(m),s=b.getSize(new T.Vector3());m.scale.multiplyScalar(o.h?o.h/s.y:o.len/Math.max(s.x,s.z));b.setFromObject(m);m.position.x-=(b.min.x+b.max.x)/2;m.position.z-=(b.min.z+b.max.z)/2;m.position.y-=b.min.y;
+ const g=new T.Group();g.add(m);envT(g);return g}
+// many copies in one draw call per part
+function instModel(src,o,places){const g=fitModel(src,o);g.updateMatrixWorld(true);const P=new T.Matrix4(),M=new T.Matrix4(),q=new T.Quaternion(),Y=new T.Vector3(0,1,0),v=new T.Vector3(),sc=new T.Vector3();
+ g.traverse(x=>{if(!x.isMesh)return;const im=new T.InstancedMesh(x.geometry,x.material,places.length);places.forEach((p,i)=>{q.setFromAxisAngle(Y,p.r||0);P.compose(v.set(p.x,0,p.z),q,sc.setScalar(p.s||1));M.multiplyMatrices(P,x.matrixWorld);im.setMatrixAt(i,M)});im.castShadow=true;im.receiveShadow=true;scene.add(im)})}
+// position on a square road loop of half-size L, driving lane offset ln, distance d along it
+function loopPos(L,ln,d){const s=2*L,P=4*s;d=((d%P)+P)%P;let x,z,hx,hz;
+ if(d<s){x=-L+d;z=L+ln;hx=1;hz=0}else if(d<2*s){x=L+ln;z=L-(d-s);hx=0;hz=-1}else if(d<3*s){x=L-(d-2*s);z=-L-ln;hx=-1;hz=0}else{x=-L-ln;z=-L+(d-3*s);hx=0;hz=1}return{x,z,ry:Math.atan2(hx,hz)}}
+function placeModels(){const cars=['spoiler-sport-sedan','luxury-suv','flatbed-delivery-van','refuse-collection-truck'].filter(n=>GLB[n]);
+ if(cars.length){BOXCARS.forEach(c=>c.visible=false);
+  // [loop half-size, lane, speed, how many]: the city ring and the two big avenues
+  [[24,.42,4.2,5],[60,.62,7.5,6],[100,.62,8.5,6]].forEach(([L,ln,sp,n],li)=>{const pool=li?cars:cars.filter(n=>n==='spoiler-sport-sedan'||n==='luxury-suv');if(!pool.length)return;for(let k=0;k<n;k++){const name=pool[(k+li)%pool.length];const len=li===0?1.4:name==='refuse-collection-truck'?2.0:name==='flatbed-delivery-van'?1.8:1.6;
+   const car=fitModel(GLB[name],{len});const wheels=[];car.traverse(x=>{if(/wheel/i.test(x.name)&&!x.isMesh&&x.children.length||/wheel/i.test(x.name)&&x.isMesh)wheels.push(x)});
+   scene.add(car);const off=k/n*8*L;const dir=k%2?-1:1;const lane=dir>0?ln:-ln;
+   modelAnims.push((t,dt)=>{const p=loopPos(L,lane,dir*(t*sp+off));car.position.set(p.x,0,p.z);car.rotation.y=p.ry+(dir<0?Math.PI:0);wheels.forEach(w=>w.rotation.x+=dt*sp*3)})}})}
+ // palm trees along the avenues and the roads into the city
+ const palms=[];for(let a=-52;a<=52;a+=8){for(const v of [-57.2,57.2]){palms.push({x:a,z:v,r:a*1.7,s:.85+((a*7+v)%5+5)%5*.06});palms.push({x:v,z:a+4,r:a*2.3,s:.85+((a*3+v)%5+5)%5*.06})}}
+ for(let z=28;z<=56;z+=7)for(const sx of [-2.4,2.4])for(const sz of [-1,1]){palms.push({x:sx,z:sz*z,r:z});palms.push({x:sz*z,z:sx,r:z+1})}
+ const leaf={leafsGreen:0x3f8f3a,woodBark:0x9a7350};
+ if(GLB['low-poly-tall-palm-tree'])instModel(GLB['low-poly-tall-palm-tree'],{h:5.2,recolor:leaf},palms.filter((_,i)=>i%2===0));
+ if(GLB['low-poly-curved-palm-tree'])instModel(GLB['low-poly-curved-palm-tree'],{h:4.6,recolor:leaf},palms.filter((_,i)=>i%2===1));
+ // a little pasture by the lake: sheep and horses wandering slowly
+ const pasture=(name,o,n,r0)=>{if(!GLB[name])return;for(let k=0;k<n;k++){const a0=k*2.1+r0,rad=10+(k%3)*1.6;const m=fitModel(GLB[name],o);scene.add(m);const sp=.025+k%3*.01;
+  modelAnims.push(t=>{const a=a0+Math.sin(t*sp+k)*.6;const x=-38+Math.cos(a)*rad,z=10+Math.sin(a)*rad;m.position.set(x,0,z);m.rotation.y=-a+(Math.cos(t*sp+k)>0?0:Math.PI);m.children[0].rotation.x=Math.sin(t*1.3+k)*.03})}};
+ pasture('low-poly-woolly-sheep',{len:.95},7,.4);pasture('low-poly-white-horse',{len:1.5},2,2.6);
+ // traffic lights at the avenue crossings
+ if(GLB['street-traffic-light']){const pl=[];for(const x of [-60,60])for(const z of [-60,60])pl.push({x:x+Math.sign(x)*2.2,z:z+Math.sign(z)*2.2,r:Math.atan2(-x,-z)});for(const x of [-24,24])for(const z of [-24,24])pl.push({x:x-Math.sign(x)*1.3,z:z+Math.sign(z)*1.3,r:Math.atan2(-x,-z)});instModel(GLB['street-traffic-light'],{h:2.3},pl)}
+}
 function buildWalkers(){const N=46;const G=[-24,-16,-8,0,8,16,24];const ok=(x,z)=>!(x===0&&z===0);
  const parts={torso:(()=>{const g=new T.CylinderGeometry(.2,.17,.62,10);g.translate(0,0,0);return g})(),head:new T.SphereGeometry(.14,12,10),hair:new T.SphereGeometry(.155,12,8,0,6.283,0,Math.PI*.55),leg:(()=>{const g=new T.BoxGeometry(.12,.76,.13);g.translate(0,-.38,0);return g})(),arm:(()=>{const g=new T.BoxGeometry(.085,.52,.095);g.translate(0,-.26,0);return g})()};
  const pm=new T.MeshStandardMaterial({color:0xffffff,roughness:.75});
@@ -1383,7 +1419,7 @@ function pick(e){if(STAIRS.on)return stairPick(e);const r=renderer.domElement.ge
 let last=performance.now()/1000,t0=last;
 function loop(){requestAnimationFrame(loop);const now=performance.now()/1000,dt=Math.min(.05,now-last);last=now;const t=now-t0;
  if(STAIRS.on){stairFrame(t,dt);return}
- anims.forEach(f=>f(t,dt));palaceAnims.forEach(f=>f(t,dt));distAnims.forEach(f=>f(t,dt));towerAnims.forEach(f=>f(t,dt));decoAnims.forEach(f=>f(t,dt));
+ anims.forEach(f=>f(t,dt));palaceAnims.forEach(f=>f(t,dt));distAnims.forEach(f=>f(t,dt));modelAnims.forEach(f=>f(t,dt));towerAnims.forEach(f=>f(t,dt));decoAnims.forEach(f=>f(t,dt));
  pops=pops.filter(p=>{p.t+=dt*1.6;const k=Math.min(1,p.t);const s=k<1?1+2.70158*Math.pow(k-1,3)+1.70158*Math.pow(k-1,2):1;p.g.scale.setScalar(Math.max(.01,s));return k<1});
  for(let k=dustParts.length-1;k>=0;k--){const d=dustParts[k];d.l-=dt;d.v.y-=9*dt;d.s.position.addScaledVector(d.v,dt);d.s.scale.setScalar(Math.max(.01,d.l));if(d.l<=0){scene.remove(d.s);dustParts.splice(k,1)}}
  if(placing){const v=(Math.sin(t*5)+1)/2;PLOTS.forEach((p,i)=>{const ok=plotOpen(i)&&!S.buildings.some(b=>b.p===i);p.m.material.emissive.setRGB(ok?.35*v:0,ok?.3*v:0,0)})}
@@ -1409,6 +1445,7 @@ function init3D(){
  const el=renderer.domElement;el.addEventListener('pointerdown',e=>{down={x:e.clientX,y:e.clientY,t:performance.now()}});el.addEventListener('pointerup',e=>{if(down&&Math.hypot(e.clientX-down.x,e.clientY-down.y)<9&&performance.now()-down.t<500)pick(e);down=null});
  controls.addEventListener('start',()=>{tw=null});
  try{startIntro()}catch(e){console.warn(e);INTRO=null;controls.enabled=true}
+ try{loadModels()}catch(e){console.warn(e)}
  loop()}
 
 /* ================= WELCOME ================= */

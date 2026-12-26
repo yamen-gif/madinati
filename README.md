@@ -12,3 +12,4 @@
 - `index.html` — اللعبة كاملة (مبنية من `src/template.html`).
 - `sw.js`, `manifest.webmanifest`, `icon-*.png` — للتشغيل كتطبيق.
 - `src/build.py` — `python3 src/build.py quran.json` بيبني `index.html` (للنسخة داخل Claude) و `site/` (هاي النسخة).
+- `models/` — مجسّمات ثلاثية الأبعاد مجانية (رخصة CC0) من Kenney و Quaternius، عن طريق mint.gg: سيارات، نخل، خواريف، خيل، إشارة مرور. التفاصيل بـ `models/models.json`.
